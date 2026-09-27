@@ -44,11 +44,11 @@ This repository is a single TypeScript package, not a monorepo or multi-service 
 ## Technology Stack
 
 - Language: TypeScript.
-- TypeScript version: `^5.8.3` in `package.json`.
+- TypeScript version: `^7.0.2` in `package.json`.
 - .NET SDK version: .NET 10 SDK is required for `npm run pack:nuget`. No `global.json` is currently defined.
 - JavaScript target: ES2020 in `tsconfig.json` and `scripts/build.mjs`.
 - Runtime environment: Browser DOM through ProseMirror `EditorView` and CodeMirror 6 `EditorView`.
-- Node.js version: To be confirmed. No `engines` field is currently defined.
+- Node.js version: `^22.22.2 || ^24.15.0 || >=26.0.0`, declared in `package.json` to satisfy the test tooling; CI uses Node.js 24.
 - Package manager: npm, with `package-lock.json` committed.
 - Rich HTML editor framework: ProseMirror core packages (`prosemirror-model`, `prosemirror-state`, `prosemirror-view`, commands, history, keymap, schema-list, tables, gapcursor).
 - Code editor framework: CodeMirror 6 packages for HTML source mode plus public Markdown, raw HTML, and CSS modes (`@codemirror/lang-markdown`, `@codemirror/lang-html`, `@codemirror/lang-css`, autocomplete, language folding/highlighting, search, state, view, and commands).

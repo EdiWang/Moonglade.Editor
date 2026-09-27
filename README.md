@@ -41,6 +41,8 @@ Supported rich HTML capabilities currently include H1-H6 headings, paragraphs, b
 
 ## Development
 
+Use Node.js 22.22.2+ (22.x), 24.15.0+ (24.x), or 26+ with npm. CI uses Node.js 24. The test tooling requires these versions; the shipped editor assets run in the browser.
+
 Configured commands:
 
 ```powershell

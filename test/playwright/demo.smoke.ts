@@ -80,6 +80,25 @@ test('Markdown demo uploads pasted and dropped images into Markdown syntax', asy
   await expect.poll(() => textarea.inputValue()).toContain('![drop-one.png](/uploads/');
 });
 
+for (const sample of [
+  { mode: 'Markdown', input: '# Heading\n\n* item', expected: '# Heading\n\n- item\n' },
+  { mode: 'Raw HTML', input: '<div><p>Hello</p><p>World</p></div>', expected: '<div>\n  <p>Hello</p>\n  <p>World</p>\n</div>\n' },
+  { mode: 'CSS', input: 'body{color:red}', expected: 'body {\n  color: red;\n}\n' }
+]) {
+  test(`${sample.mode} demo formats with the lazy runtime and syncs the textarea`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.getByRole('button', { name: sample.mode, exact: true }).click();
+    const editor = page.locator('.cm-content');
+    await expect(editor).toBeFocused();
+    await editor.fill(sample.input);
+    await page.getByRole('button', { name: 'Format', exact: true }).click();
+    await expect.poll(() => page.locator('#content').inputValue()).toBe(sample.expected);
+    await expect(editor).toContainText(sample.mode === 'CSS' ? 'color: red;' : sample.mode === 'Raw HTML' ? 'World' : 'Heading');
+    expect(errors).toEqual([]);
+  });
+}
+
 async function dispatchImageTransfer(target: Locator, eventType: 'paste' | 'drop', fileName: string): Promise<void> {
   await target.evaluate((element, { eventType, fileName }) => {
     const file = new File(['fake-image'], fileName, { type: 'image/png' });

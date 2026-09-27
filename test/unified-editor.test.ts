@@ -49,7 +49,7 @@ describe('unified editor entry point', () => {
 
     expect(editor).toBeInstanceOf(MoongladeCodeEditor);
     expect('getValue' in editor).toBe(true);
-    expect(editor.getValue()).toBe('# Hello');
+    expect('getValue' in editor && editor.getValue()).toBe('# Hello');
     expect(textarea.value).toBe('# Hello');
 
     editor.destroy();

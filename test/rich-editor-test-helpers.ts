@@ -78,7 +78,7 @@ export function mockElementRect(element: Element, rect: { left: number; top: num
   vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(domRect);
 }
 
-type EditorWithSourceDialog = MoongladeEditor & {
+type EditorWithSourceDialog = {
   toolbar: {
     sourceDialog: {
       getValue(): string;

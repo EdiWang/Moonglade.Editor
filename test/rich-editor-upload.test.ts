@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
 import { createMoongladeEditor } from '../src/editor';
 import { createClipboardImagePasteEvent, installRichEditorTestEnvironment, waitForAsyncWork, waitForExpectation } from './rich-editor-test-helpers';
@@ -6,6 +6,12 @@ import { createClipboardImagePasteEvent, installRichEditorTestEnvironment, waitF
 installRichEditorTestEnvironment();
 
 describe('rich editor image upload', () => {
+  beforeEach(() => {
+    // Vitest's jsdom Blob bridge cannot create object URLs for jsdom 30 Files.
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+  });
+
   it('rejects unsafe image command URLs', () => {
     const host = document.createElement('div');
     const editor = createMoongladeEditor({
