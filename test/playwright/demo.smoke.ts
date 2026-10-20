@@ -29,7 +29,7 @@ test('rich HTML demo keeps focus, opens source dialog, and applies toolbar comma
   await expect.poll(() => editor.evaluate((element) => element.innerHTML)).toBe('<p>Browser Clean link</p>');
 });
 
-test('rich HTML demo applies common formatting keyboard shortcuts', async ({ page }) => {
+test('rich HTML demo applies formatting shortcuts and supports undo and redo', async ({ page }) => {
   const editor = page.locator('.ProseMirror');
   const textarea = page.locator('#content');
 
@@ -39,6 +39,12 @@ test('rich HTML demo applies common formatting keyboard shortcuts', async ({ pag
   await editor.press('Control+B');
   await editor.type('Shortcut ');
 
+  await expect.poll(() => textarea.inputValue()).toContain('<strong>Shortcut');
+
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.poll(() => textarea.inputValue()).not.toContain('Shortcut');
+
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
   await expect.poll(() => textarea.inputValue()).toContain('<strong>Shortcut');
 });
 
