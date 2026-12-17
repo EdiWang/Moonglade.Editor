@@ -214,9 +214,9 @@ Configuration files:
 
 If environment variables are added later, document each name, purpose, whether it is required, and an example format. Do not document real secrets.
 
-GitHub Actions secrets:
+GitHub Actions publishing:
 
-- `NUGET_API_KEY` - Required only for `release` branch NuGet publishing. Store a NuGet API key with permission to push `Moonglade.Editor.StaticAssets`.
+- Only the release publish job needs `id-token: write`. Keep the NuGet Trusted Publishing policy aligned with the repository, workflow filename and NuGet username. Pass the temporary `NuGet/login` output only to the push step.
 
 ## Common Commands
 

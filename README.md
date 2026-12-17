@@ -103,7 +103,7 @@ GitHub Actions runs tests and the build workflow for pushes to `main` and `relea
 
 `dist/` and the NuGet staging files under `wwwroot/moonglade-editor/` are generated locally and ignored by Git so routine source changes do not include bundle churn in code review. For releases, prefer publishing `Moonglade.Editor.StaticAssets` as a NuGet package. GitHub Release assets can still be attached as a manual fallback.
 
-Pushes to the `release` branch also pack and publish `Moonglade.Editor.StaticAssets` to NuGet. Configure the GitHub Actions repository secret `NUGET_API_KEY` with a NuGet API key before using the release workflow.
+Pushes to the `release` branch also pack and publish `Moonglade.Editor.StaticAssets` to NuGet. The publish job uses [NuGet Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing) to exchange a GitHub OIDC token for a temporary API key. The NuGet.org policy for `Edi_Wang` must match `EdiWang/Moonglade.Editor` and `build.yml`. No long-lived API key is required.
 
 For AI continuation, read:
 
