@@ -1,3 +1,4 @@
+import { createMarkdownTools, showUpload } from './markdown-tools';
 import { closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
 import { indentWithTab } from '@codemirror/commands';
 import { openSearchPanel } from '@codemirror/search';
@@ -14,7 +15,7 @@ import {
 } from './code-editor-shared';
 import {
   assertOptionalMarkdownImageUploadOptions,
-  createMarkdownImageUploadExtension
+  createMarkdownUploads
 } from './markdown-image-upload';
 import { createMoongladeCodeEditorTheme } from './code-theme';
 import {
@@ -43,6 +44,9 @@ export class MoongladeCodeEditor {
   private readonly textarea?: HTMLTextAreaElement;
   private readonly onChange?: (value: string) => void;
   private readonly toolbar: ToolbarElements;
+  private readonly uploads: ReturnType<typeof createMarkdownUploads>;
+  private readonly tools?: ReturnType<typeof createMarkdownTools>;
+  private readonly uploadRows = document.createElement('div');
   private readonly status: HTMLDivElement;
   private readonly languageCompartment = new Compartment();
   private readonly wrappingCompartment = new Compartment();
@@ -79,6 +83,41 @@ export class MoongladeCodeEditor {
     options.element.classList.add('mg-code-editor');
     options.element.style.height = options.height ?? DEFAULT_EDITOR_HEIGHT;
     options.element.replaceChildren(this.toolbar.root, host, this.status);
+    const tools = options.markdownTools;
+    this.uploads = createMarkdownUploads(options.markdownImageUpload, () => this.language, tools ? {
+      begin: files => showUpload(this.uploadRows, tools, files)
+    } : {
+      onUploadStart: (files) => {
+        this.showStatus(`Uploading ${formatImageCount(files.length)}...`, 'info', 0);
+      },
+      onUploadError: (error) => {
+        this.showStatus(`Image upload failed: ${getErrorMessage(error)}`, 'error', 6000);
+      },
+      onUploadComplete: ({ uploadedFiles, failedFiles }) => {
+        if (failedFiles.length > 0) {
+          if (uploadedFiles.length > 0) {
+            this.showStatus(
+              `Uploaded ${formatImageCount(uploadedFiles.length)}. ${formatImageCount(failedFiles.length)} failed.`,
+              'error',
+              6000
+            );
+          }
+          return;
+        }
+
+        if (uploadedFiles.length > 0) {
+          this.showStatus(`Inserted ${formatImageCount(uploadedFiles.length)}.`, 'success', 1800);
+        }
+      }
+    });
+    if (tools) {
+      this.uploadRows.className = 'mg-upload-rows';
+      options.element.append(this.uploadRows);
+      const pick = this.uploads.pick;
+      this.tools = createMarkdownTools(this.toolbar.root, tools, () => this.view, pick ? files => {
+        if (!pick(this.view, files)) this.showStatus(tools.labels?.['Unsupported image'] ?? 'Unsupported image', 'error', 4000);
+      } : undefined);
+    }
     this.updateToolbarState();
 
     this.view = new EditorView({
@@ -134,6 +173,7 @@ export class MoongladeCodeEditor {
     assertMoongladeCodeLanguage(language);
 
     this.language = language;
+    this.updateToolbarState();
     this.view.dispatch({
       effects: this.languageCompartment.reconfigure(createLanguageExtension(language))
     });
@@ -251,6 +291,9 @@ export class MoongladeCodeEditor {
     }
 
     this.flushScheduledTextareaSync();
+    this.tools?.destroy();
+    this.uploads.clear?.();
+    this.uploadRows.remove();
     this.view.destroy();
     this.clearStatusTimer();
     this.destroyed = true;
@@ -269,33 +312,11 @@ export class MoongladeCodeEditor {
         this.wrappingCompartment.of(options.lineWrapping ? EditorView.lineWrapping : []),
         this.readOnlyCompartment.of(EditorState.readOnly.of(this.readOnly)),
         this.editableCompartment.of(EditorView.editable.of(!this.readOnly)),
-        createMarkdownImageUploadExtension(options.markdownImageUpload, () => this.language, {
-          onUploadStart: (files) => {
-            this.showStatus(`Uploading ${formatImageCount(files.length)}...`, 'info', 0);
-          },
-          onUploadError: (error) => {
-            this.showStatus(`Image upload failed: ${getErrorMessage(error)}`, 'error', 6000);
-          },
-          onUploadComplete: ({ uploadedFiles, failedFiles }) => {
-            if (failedFiles.length > 0) {
-              if (uploadedFiles.length > 0) {
-                this.showStatus(
-                  `Uploaded ${formatImageCount(uploadedFiles.length)}. ${formatImageCount(failedFiles.length)} failed.`,
-                  'error',
-                  6000
-                );
-              }
-              return;
-            }
-
-            if (uploadedFiles.length > 0) {
-              this.showStatus(`Inserted ${formatImageCount(uploadedFiles.length)}.`, 'success', 1800);
-            }
-          }
-        })
+        this.uploads.extension
       ],
       onDocChanged: () => this.scheduleTextareaSync(),
       keymapBindings: [
+        ...(this.tools?.keys ?? []),
         ...closeBracketsKeymap,
         ...defaultKeymapBeforeTab,
         ...completionKeymap,
@@ -345,6 +366,12 @@ export class MoongladeCodeEditor {
   }
 
   private updateToolbarState(): void {
+    const enabled = !this.readOnly && this.language === 'markdown';
+    this.tools?.update(enabled);
+    if (!enabled) {
+      this.uploads.clear?.();
+      this.uploadRows.replaceChildren();
+    }
     this.toolbar.replaceButton.disabled = this.readOnly;
     this.toolbar.formatButton.disabled = this.readOnly;
   }

@@ -8,12 +8,11 @@ import type {
 import { hasAllowedImageUploadExtension, normalizeAllowedImageExtensions } from './image-upload';
 import { sanitizeImageUrl } from './safety';
 
-interface UploadAndInsertOptions {
-  insertPosition?: number;
-  replaceSelection?: boolean;
-}
-
 interface MarkdownImageUploadStatusCallbacks {
+  begin?: (files: File[]) => {
+    progress: (percent: number) => void;
+    finish: (failed: File[], retry: () => void, dismiss: () => void) => void;
+  };
   onUploadStart?: (files: readonly File[]) => void;
   onUploadError?: (error: unknown, file: File) => void;
   onUploadComplete?: (result: MarkdownImageUploadStatusResult) => void;
@@ -26,18 +25,75 @@ interface MarkdownImageUploadStatusResult {
   markdownImages: readonly string[];
 }
 
-export function createMarkdownImageUploadExtension(
+export function createMarkdownUploads(
   options: MarkdownImageUploadOptions | undefined,
   getLanguage: () => MoongladeCodeLanguage,
   callbacks: MarkdownImageUploadStatusCallbacks = {}
-): Extension {
+) {
   if (!options) {
-    return [];
+    return { extension: [] as Extension };
   }
 
   const allowedImageExtensions = normalizeAllowedImageExtensions(options.allowedImageExtensions);
 
-  return EditorView.domEventHandlers({
+  const pending = new Set<{ from: number; to: number }>();
+  const track = EditorView.updateListener.of(update => {
+    if (!update.docChanged) return;
+    for (const range of pending) {
+      range.from = update.changes.mapPos(range.from, -1);
+      range.to = update.changes.mapPos(range.to, -1);
+    }
+  });
+  function start(view: EditorView, files: File[], position?: number) {
+    if (!options || !shouldHandleImageFiles(files, view, getLanguage)) return;
+    const selection = view.state.selection.main;
+    const range = { from: position ?? selection.from, to: position ?? selection.to };
+    const original = view.state.sliceDoc(range.from, range.to);
+    pending.add(range);
+    const dismiss = () => pending.delete(range);
+    const run = async (batch: File[]) => {
+      if (!pending.has(range) || view.state.readOnly || getLanguage() !== 'markdown') return;
+      const status = callbacks.begin?.(batch);
+      const uploadedFiles: File[] = [];
+      const failedFiles: File[] = [];
+      const markdownImages: string[] = [];
+      callbacks.onUploadStart?.(batch);
+      for (const file of batch) {
+        if (!pending.has(range)) return;
+        try {
+          const index = uploadedFiles.length + failedFiles.length;
+          const uploaded = status
+            ? await options.upload(file, percent => status.progress((100 * index + percent) / batch.length))
+            : await options.upload(file);
+          markdownImages.push(createMarkdownImageText(uploaded, file, options));
+          uploadedFiles.push(file);
+        } catch (error) {
+          failedFiles.push(file);
+          callbacks.onUploadError?.(error, file);
+          reportUploadError(options, error, file);
+        }
+      }
+      if (!pending.has(range)) return;
+      if (markdownImages.length && !view.state.readOnly && getLanguage() === 'markdown') {
+        const { from } = range;
+        const to = view.state.sliceDoc(from, range.to) === original ? range.to : from;
+        const insert = markdownImages.join('\n\n');
+        const current = view.state.selection.main;
+        view.dispatch({
+          changes: { from, to, insert },
+          ...(current.from === from && current.to === to ? {
+            selection: { anchor: from + insert.length }, scrollIntoView: true
+          } : {})
+        });
+        range.from = range.to = from + insert.length;
+      }
+      callbacks.onUploadComplete?.({ files: batch, uploadedFiles, failedFiles, markdownImages });
+      if (!status || !failedFiles.length) dismiss();
+      status?.finish(failedFiles, () => { void run(failedFiles); }, dismiss);
+    };
+    void run(files);
+  }
+  const handlers = EditorView.domEventHandlers({
     paste: (event, view) => {
       const files = getImageFiles(event.clipboardData?.files, allowedImageExtensions);
 
@@ -46,7 +102,7 @@ export function createMarkdownImageUploadExtension(
       }
 
       event.preventDefault();
-      void uploadAndInsertImages(view, options, files, { replaceSelection: true }, callbacks);
+      start(view, files);
       return true;
     },
     drop: (event, view) => {
@@ -58,15 +114,23 @@ export function createMarkdownImageUploadExtension(
 
       event.preventDefault();
       view.focus();
-      void uploadAndInsertImages(view, options, files, {
-        insertPosition: view.posAtCoords({
-          x: event.clientX,
-          y: event.clientY
-        }) ?? undefined
-      }, callbacks);
+      start(view, files, view.posAtCoords({
+        x: event.clientX,
+        y: event.clientY
+      }) ?? undefined);
       return true;
     }
   });
+  return {
+    extension: [track, handlers],
+    clear: () => pending.clear(),
+    pick: (view: EditorView, files: FileList) => {
+      const images = getImageFiles(files, allowedImageExtensions);
+      if (images.length !== files.length) return false;
+      start(view, images);
+      return true;
+    }
+  };
 }
 
 export function assertOptionalMarkdownImageUploadOptions(value: unknown): asserts value is
@@ -128,67 +192,12 @@ export function createMarkdownImageText(
   return `![${escapeMarkdownAltText(alt)}](${formatMarkdownUrl(result.url)}${title})`;
 }
 
-async function uploadAndInsertImages(
-  view: EditorView,
-  options: MarkdownImageUploadOptions,
-  files: File[],
-  insertOptions: UploadAndInsertOptions,
-  callbacks: MarkdownImageUploadStatusCallbacks
-): Promise<void> {
-  const markdownImages: string[] = [];
-  const uploadedFiles: File[] = [];
-  const failedFiles: File[] = [];
-
-  callbacks.onUploadStart?.(files);
-
-  for (const file of files) {
-    try {
-      const uploaded = await options.upload(file);
-      markdownImages.push(createMarkdownImageText(uploaded, file, options));
-      uploadedFiles.push(file);
-    } catch (error) {
-      failedFiles.push(file);
-      callbacks.onUploadError?.(error, file);
-      reportUploadError(options, error, file);
-    }
-  }
-
-  if (markdownImages.length > 0) {
-    insertMarkdown(view, markdownImages.join('\n\n'), insertOptions);
-  }
-
-  callbacks.onUploadComplete?.({
-    files,
-    uploadedFiles,
-    failedFiles,
-    markdownImages
-  });
-}
-
 function shouldHandleImageFiles(
   files: File[],
   view: EditorView,
   getLanguage: () => MoongladeCodeLanguage
 ): boolean {
   return files.length > 0 && getLanguage() === 'markdown' && !view.state.readOnly;
-}
-
-function insertMarkdown(view: EditorView, markdown: string, options: UploadAndInsertOptions): void {
-  const selection = view.state.selection.main;
-  const from = options.insertPosition ?? selection.from;
-  const to = options.insertPosition ?? (options.replaceSelection ? selection.to : selection.from);
-
-  view.dispatch({
-    changes: {
-      from,
-      to,
-      insert: markdown
-    },
-    selection: {
-      anchor: from + markdown.length
-    },
-    scrollIntoView: true
-  });
 }
 
 function normalizeUploadResult(uploaded: MarkdownImageUploadResult | string): MarkdownImageUploadResult {
@@ -226,8 +235,8 @@ function getDefaultAltText(file: File): string {
     .trim();
 }
 
-function escapeMarkdownAltText(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/]/g, '\\]');
+export function escapeMarkdownAltText(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').replace(/[\\[\]]/g, '\\$&');
 }
 
 function escapeMarkdownTitle(value: string): string {

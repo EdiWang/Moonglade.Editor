@@ -9,12 +9,17 @@ export interface MoongladeCodeEditorOptions {
   lineWrapping?: boolean;
   tabSize?: number;
   readOnly?: boolean;
+  markdownTools?: {
+    languages?: readonly { text: string; value: string }[];
+    searchLinks?: (query: string, signal: AbortSignal) => Promise<{ text: string; url: string }[]>;
+    labels?: Record<string, string>;
+  };
   markdownImageUpload?: MarkdownImageUploadOptions;
   onChange?: (value: string) => void;
 }
 
 export interface MarkdownImageUploadOptions {
-  upload: (file: File) => Promise<MarkdownImageUploadResult | string>;
+  upload: (file: File, progress?: (percent: number) => void) => Promise<MarkdownImageUploadResult | string>;
   allowedImageExtensions?: readonly string[];
   getAltText?: (file: File) => string;
   onError?: (error: unknown, file: File) => void;

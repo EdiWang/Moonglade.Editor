@@ -1,3 +1,4 @@
+import { markdownLink } from '../src/markdown-commands';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EditorView } from '@codemirror/view';
 import { createMoongladeCodeEditor } from '../src/code-editor';
@@ -561,5 +562,62 @@ describe('code editor public modes', () => {
     expect(() => editor.getValue()).toThrow('Moonglade.Editor code editor instance has been destroyed.');
     expect(() => editor.setValue('body { color: red; }')).toThrow('Moonglade.Editor code editor instance has been destroyed.');
     expect(() => editor.focus()).toThrow('Moonglade.Editor code editor instance has been destroyed.');
+  });
+});
+
+describe('Markdown authoring', () => {
+  it('formats whole selected lines only and respects language and read-only mode', () => {
+    const element = document.createElement('div');
+    document.body.append(element);
+    const editor = createMoongladeCodeEditor({ element, language: 'markdown', markdownTools: {}, content: 'one\ntwo\nthree' });
+    const view = getCodeMirrorView(editor);
+    view.dispatch({ selection: { anchor: 0, head: 8 } });
+    const click = (key: string) => element.querySelector<HTMLButtonElement>('[data-command=' + key + ']')!.click();
+    click('ordered');
+    expect(editor.getValue()).toBe('1. one\n2. two\nthree');
+    click('bullet');
+    expect(editor.getValue()).toBe('- one\n- two\nthree');
+    click('bullet');
+    expect(editor.getValue()).toBe('one\ntwo\nthree');
+    editor.setReadOnly(true);
+    click('bold');
+    editor.setReadOnly(false);
+    editor.setLanguage('css');
+    click('italic');
+    expect(editor.getValue()).toBe('one\ntwo\nthree');
+    editor.destroy();
+  });
+
+  it('escapes Markdown links and rejects active protocols', () => {
+    expect(markdownLink('a]b', '/a(b)')).toBe('[a\\]b](</a(b)>)');
+    expect(markdownLink('bad', 'javascript:alert(1)')).toBeUndefined();
+  });
+
+  it('maps retry positions through edits and reports transfer progress', async () => {
+    const element = document.createElement('div');
+    document.body.append(element);
+    let attempt = 0;
+    const editor = createMoongladeCodeEditor({
+      element, language: 'markdown', content: 'ab', markdownTools: {},
+      markdownImageUpload: {
+        upload: async (_, progress) => {
+          progress?.(45);
+          if (!attempt++) throw new Error('offline');
+          return '/a.png';
+        },
+        onError: vi.fn()
+      }
+    });
+    const view = getCodeMirrorView(editor);
+    view.dispatch({ selection: { anchor: 1 } });
+    dispatchPasteToEditorContent(element, createClipboardImagePasteEvent(new File(['png'], 'a.png', { type: 'image/png' })));
+    expect(element.querySelector('progress')?.value).toBe(45);
+    await waitForAsyncWork();
+    view.dispatch({ changes: { from: 0, insert: 'test' }, selection: { anchor: 6 } });
+    element.querySelector<HTMLButtonElement>('.mg-upload-rows button')!.click();
+    await waitForAsyncWork();
+    expect(editor.getValue()).toBe('testa![a](/a.png)b');
+    expect(view.state.selection.main.head).toBe(editor.getValue().length);
+    editor.destroy();
   });
 });

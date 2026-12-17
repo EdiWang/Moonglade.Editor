@@ -147,6 +147,9 @@ const editor = createMoongladeEditor({
   height: '500px',
   lineWrapping: true,
   tabSize: 2,
+  markdownTools: {
+    languages: [{ text: 'C#', value: 'csharp' }]
+  },
   markdownImageUpload: {
     allowedImageExtensions: ['.jpg', '.png', '.webp', '.svg'],
     upload: async (file) => ({
@@ -162,6 +165,10 @@ editor.syncToTextarea();
 ```
 
 `createMoongladeCodeEditor(...)` remains exported as a compatibility factory during migration, but new host code should prefer `createMoongladeEditor({ mode })`.
+
+Set `markdownTools: {}` to opt into the Markdown toolbar and Mod+B, Mod+I and Mod+K shortcuts. The toolbar hides outside writable Markdown. Supply `languages` for fenced code, `labels` keyed by English control names for translations, and optionally `searchLinks(query, signal)` returning a promise of `{ text, url }[]` for published links. The selected text takes precedence over a result title.
+
+With `markdownImageUpload` enabled, the image button selects files or edits the alternative text at the cursor. Paste, drop and file selection share the same upload queue. The upload callback can report percentages through its optional second argument. Retry sends only failed files. Pending insertion positions follow document edits without adding temporary text to the source.
 
 Content access is immediate through `getHTML()` in rich HTML mode and `getValue()` in code-like modes. Explicit `syncToTextarea()` writes immediately. Automatic `textarea` and `onChange` sync is debounced after document edits. Host-notified textarea writes dispatch a bubbling `input` event before calling `onChange` in both rich HTML and code-like modes.
 
@@ -213,7 +220,7 @@ The editor markup uses Bootstrap 5 utility/control classes and Bootstrap Icons `
 Preferred NuGet static web assets option:
 
 ```xml
-<PackageReference Include="Moonglade.Editor.StaticAssets" Version="1.0.0" />
+<PackageReference Include="Moonglade.Editor.StaticAssets" Version="1.1.0" />
 ```
 
 ```html

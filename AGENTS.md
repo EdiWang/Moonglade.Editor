@@ -86,7 +86,8 @@ Key source modules:
 - `src/code-editor.ts` owns `MoongladeCodeEditor`, CodeMirror setup, the built-in code toolbar, textarea sync, language switching, read-only mode, line wrapping, and status UX.
 - `src/code-languages.ts` maps supported code-like modes to CodeMirror language extensions. Keep this list intentionally limited to Markdown, HTML, and CSS unless Moonglade gains a confirmed business need.
 - `src/code-formatter.ts`, `src/code-formatter-*-runtime.ts`, and `src/code-formatter-runtime-shared.ts` own the lazy Prettier formatting boundary for Markdown, HTML, and CSS.
-- `src/markdown-image-upload.ts` owns Markdown-only image paste/drop upload handling.
+- `src/markdown-image-upload.ts` owns Markdown file selection, paste, drop, mapped insertion positions and retry.
+- `src/markdown-tools.ts` and `src/markdown-commands.ts` own the optional Markdown toolbar, dialogs and CodeMirror operations. Keep blog queries and upload transport in the host.
 - `src/schema.ts` defines the ProseMirror schema, including alignment-aware paragraphs/headings that serialize Bootstrap text alignment classes, code block language attributes, table nodes, underline/strike marks, and constrained color marks.
 - `src/html.ts` is the HTML import/export boundary. It removes unsafe URL/event attributes before schema parsing, adds lazy loading to serialized images, and newline-formats block-oriented output for source editing.
 - `src/safety.ts` contains reusable sanitizers for links, image URLs, style color values, text alignment, code language names, and HTML class attributes.

@@ -128,3 +128,25 @@ async function dispatchImageTransfer(target: Locator, eventType: 'paste' | 'drop
     element.dispatchEvent(event);
   }, { eventType, fileName });
 }
+
+test('Markdown commands preserve selection, edit alt text and keep dialog submissions local', async ({ page }) => {
+  await page.getByRole('button', { name: 'Markdown' }).click();
+  const editor = page.locator('.cm-content');
+  const value = page.locator('#content');
+  await editor.fill('hello');
+  await editor.press('Control+a');
+  await page.locator('[data-command=bold]').click();
+  await expect(value).toHaveValue('**hello**');
+  await page.keyboard.press('Control+b');
+  await expect(value).toHaveValue('hello');
+  await page.locator('[data-command=block]').click();
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('csharp');
+  await page.getByRole('button', { name: 'Insert', exact: true }).click();
+  await expect(value).toHaveValue('```csharp\nhello\n```\n');
+  await editor.fill('![old](/image.png)');
+  await editor.press('Control+Home');
+  await page.locator('[data-command=image]').click();
+  await page.getByLabel('Alternative text').fill('new');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(value).toHaveValue('![new](/image.png)');
+});
