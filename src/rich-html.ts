@@ -6,3 +6,4 @@ export type { CodeSampleLanguageOption } from './editor-options';
 export { parseHtml, roundTripHtml, serializeHtml } from './html';
 export type { MoongladeImageUploader, MoongladeImageUploadResult } from './image-upload';
 export { moongladeSchema } from './schema';
+export type { EditorHeading } from './heading';

@@ -1,3 +1,4 @@
+import type { EditorHeading } from './heading';
 import { baseKeymap } from 'prosemirror-commands';
 import { gapCursor } from 'prosemirror-gapcursor';
 import { history } from 'prosemirror-history';
@@ -190,6 +191,35 @@ export class MoongladeEditor {
   get doc(): ProseMirrorNode {
     this.ensureActive();
     return this.view.state.doc;
+  }
+
+  getHeadings(): EditorHeading[] {
+    const headings: EditorHeading[] = [];
+    this.doc.descendants((node, position) => {
+      if (node.type.name === 'heading') {
+        headings.push({ position, level: node.attrs.level, text: node.textContent.trim() });
+      }
+      return !node.isTextblock;
+    });
+    return headings;
+  }
+
+  getReadingPosition(useSelection = false): number {
+    this.ensureActive();
+    if (useSelection) return this.view.state.selection.head;
+    const bounds = this.dom.parentElement!.getBoundingClientRect();
+    return this.view.posAtCoords({ left: bounds.left + 24, top: bounds.top + 24 })?.pos ?? 0;
+  }
+
+  goToHeading(position: number): boolean {
+    if (!Number.isInteger(position) || position < 0 || position >= this.doc.content.size ||
+        this.doc.nodeAt(position)?.type.name !== 'heading') return false;
+    const selection = TextSelection.create(this.doc, position + 1);
+    this.view.dispatch(this.view.state.tr.setSelection(selection));
+    this.view.focus();
+    const target = this.view.nodeDOM(position);
+    if (target instanceof HTMLElement) target.scrollIntoView?.({ block: 'start' });
+    return true;
   }
 
   getHTML(): string {

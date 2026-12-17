@@ -1,8 +1,10 @@
+import type { EditorHeading } from './heading';
+import { language, foldedRanges, unfoldEffect } from '@codemirror/language';
 import { createMarkdownTools, showUpload } from './markdown-tools';
 import { closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
 import { indentWithTab } from '@codemirror/commands';
 import { openSearchPanel } from '@codemirror/search';
-import { Compartment, EditorState, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, type StateEffect, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import type { MoongladeCodeEditorOptions, MoongladeCodeLanguage } from './code-editor-options';
 import { formatCode } from './code-formatter';
@@ -134,6 +136,55 @@ export class MoongladeCodeEditor {
   get dom(): HTMLElement {
     this.ensureActive();
     return this.view.dom;
+  }
+
+  getHeadings(): EditorHeading[] {
+    this.ensureActive();
+    if (this.language !== 'markdown') return [];
+    const { state } = this.view;
+    const parser = state.facet(language)?.parser;
+    const headings: EditorHeading[] = [];
+    // The incremental view tree can end before the last offscreen heading.
+    parser?.parse(state.doc.toString()).iterate({
+      enter(node) {
+        if (node.name === 'FencedCode' || node.name === 'CodeBlock') return false;
+        const match = /^(?:ATX|Setext)Heading([1-6])$/.exec(node.name);
+        if (!match) return;
+        let text = '';
+        let start = node.from;
+        node.node.toTree().iterate({
+          enter(part) {
+            if (/^(HeaderMark|EmphasisMark|CodeMark|LinkMark|URL|LinkTitle|HTMLTag)$/.test(part.name)) {
+              text += state.sliceDoc(start, node.from + part.from);
+              start = node.from + part.to;
+              return false;
+            }
+          }
+        });
+        text += state.sliceDoc(start, node.to);
+        headings.push({ position: node.from, level: Number(match[1]), text: text.trim().replace(/\s+/g, ' ') });
+        return false;
+      }
+    });
+    return headings;
+  }
+
+  getReadingPosition(useSelection = false): number {
+    this.ensureActive();
+    if (useSelection) return this.view.state.selection.main.head;
+    const top = this.view.scrollDOM.getBoundingClientRect().top - this.view.documentTop;
+    return this.view.lineBlockAtHeight(Math.max(0, top + this.view.defaultLineHeight)).to;
+  }
+
+  goToHeading(position: number): boolean {
+    if (!this.getHeadings().some(item => item.position === position)) return false;
+    const effects: StateEffect<unknown>[] = [EditorView.scrollIntoView(position, { y: 'start', yMargin: 8 })];
+    foldedRanges(this.view.state).between(position, position, (from, to) => {
+      if (from < position && position < to) effects.push(unfoldEffect.of({ from, to }));
+    });
+    this.view.dispatch({ selection: { anchor: position }, effects });
+    this.view.focus();
+    return true;
   }
 
   getValue(): string {

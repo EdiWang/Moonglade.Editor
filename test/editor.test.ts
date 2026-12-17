@@ -110,3 +110,18 @@ describe('rich editor basics', () => {
   });
 
 });
+
+it('navigates rich headings including duplicates without mutating HTML', () => {
+  const element = document.createElement('div');
+  document.body.append(element);
+  const editor = createMoongladeEditor({ element,
+    content: '<h2>One</h2><pre>&lt;h1&gt;Fake&lt;/h1&gt;</pre><h3><strong>One</strong></h3>' });
+  const html = editor.getHTML();
+  const headings = editor.getHeadings();
+  expect(headings.map(h => [h.level, h.text])).toEqual([[2, 'One'], [3, 'One']]);
+  expect(editor.goToHeading(headings[1].position)).toBe(true);
+  expect(editor.getReadingPosition(true)).toBe(headings[1].position + 1);
+  expect(editor.goToHeading(-1)).toBe(false);
+  expect(editor.getHTML()).toBe(html);
+  editor.destroy();
+});

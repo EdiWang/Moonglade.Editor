@@ -57,3 +57,4 @@ export function createMoongladeEditor(options: MoongladeUnifiedEditorOptions): M
 function isCodeEditorMode(mode: MoongladeEditorMode | undefined): mode is MoongladeCodeLanguage {
   return mode === 'markdown' || mode === 'html' || mode === 'css';
 }
+export type { EditorHeading } from './heading';

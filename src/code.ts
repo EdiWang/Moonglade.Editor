@@ -9,3 +9,4 @@ export type {
 } from './code-editor-options';
 export { formatCode } from './code-formatter';
 export { createLanguageExtension } from './code-languages';
+export type { EditorHeading } from './heading';

@@ -163,6 +163,8 @@ editor.focus();
 editor.destroy();
 ```
 
+Both engines expose `getHeadings()`, `getReadingPosition(useSelection?)` and `goToHeading(position)`. Keep positions opaque to the host and use the editor document model for navigation.
+
 The compatibility `createMoongladeCodeEditor(...)` export remains available during migration. New Moonglade integration code should use `createMoongladeEditor({ mode })`.
 
 `uploadImage` can replace `uploadUrl` for custom upload behavior. Uploaded images must return a safe URL through `{ src, alt?, title? }`.

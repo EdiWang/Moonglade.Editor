@@ -621,3 +621,20 @@ describe('Markdown authoring', () => {
     editor.destroy();
   });
 });
+
+it('navigates offscreen Markdown headings without editing the document', () => {
+  const element = document.createElement('div');
+  document.body.append(element);
+  const content = '# **Start** [here](/url) #\n\n~~~js\n## Fake\n~~~\n\n    # Code\n\n' +
+    'line\n\n'.repeat(600) + 'Start here\n---\n\n### End';
+  const editor = createMoongladeCodeEditor({ element, language: 'markdown', content });
+  const headings = editor.getHeadings();
+  expect(headings.map(h => [h.level, h.text])).toEqual([[1, 'Start here'], [2, 'Start here'], [3, 'End']]);
+  expect(editor.goToHeading(headings[2].position)).toBe(true);
+  expect(editor.getReadingPosition(true)).toBe(content.indexOf('### End'));
+  expect(editor.goToHeading(-1)).toBe(false);
+  expect(editor.getValue()).toBe(content);
+  editor.setLanguage('css');
+  expect(editor.getHeadings()).toEqual([]);
+  editor.destroy();
+});

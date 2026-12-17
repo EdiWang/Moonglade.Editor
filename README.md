@@ -170,6 +170,8 @@ Set `markdownTools: {}` to opt into the Markdown toolbar and Mod+B, Mod+I and Mo
 
 With `markdownImageUpload` enabled, the image button selects files or edits the alternative text at the cursor. Paste, drop and file selection share the same upload queue. The upload callback can report percentages through its optional second argument. Retry sends only failed files. Pending insertion positions follow document edits without adding temporary text to the source.
 
+Both editor engines expose `getHeadings()` returning ordered `{ level, text, position }` entries, `getReadingPosition()` for the viewport, `getReadingPosition(true)` for the selection head, and `goToHeading(position)` to focus a heading. Positions are engine-specific and must be refreshed after document changes. Navigation returns false for invalid heading positions. Raw HTML and CSS code modes return an empty outline. The host controls outline presentation and folding.
+
 Content access is immediate through `getHTML()` in rich HTML mode and `getValue()` in code-like modes. Explicit `syncToTextarea()` writes immediately. Automatic `textarea` and `onChange` sync is debounced after document edits. Host-notified textarea writes dispatch a bubbling `input` event before calling `onChange` in both rich HTML and code-like modes.
 
 For custom image upload flows, pass `uploadImage` instead of `uploadUrl`:
@@ -220,7 +222,7 @@ The editor markup uses Bootstrap 5 utility/control classes and Bootstrap Icons `
 Preferred NuGet static web assets option:
 
 ```xml
-<PackageReference Include="Moonglade.Editor.StaticAssets" Version="1.1.0" />
+<PackageReference Include="Moonglade.Editor.StaticAssets" Version="1.2.0" />
 ```
 
 ```html
